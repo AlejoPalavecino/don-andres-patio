@@ -54,13 +54,14 @@ function pintarHoras() {
 }
 function mensaje() {
   const n = $('#nombre').value.trim(), nota = $('#nota').value.trim(), p = reserva.personas;
-  return `¡Hola! Quiero reservar una mesa en Don Andrés Patio.\nDía: ${nombreDia(reserva.dia)}\nHora: ${hhmm(reserva.hora)}\nPersonas: ${p}`
+  return `¡Hola! Quiero reservar una mesa en Patio Don Andrés.\nDía: ${nombreDia(reserva.dia)}\nHora: ${hhmm(reserva.hora)}\nPersonas: ${p}`
     + ($('#parrillada').checked ? '\nEncargamos parrillada.' : '') + (nota ? `\nNota: ${nota}` : '') + (n ? `\nA nombre de ${n}.` : '');
 }
 function pintar() {
-  $('#personas').textContent = reserva.personas;
+  const p = $('#personas');
+  if (p.textContent !== String(reserva.personas)) { p.textContent = reserva.personas; p.classList.remove('cambia'); void p.offsetWidth; p.classList.add('cambia'); }
   $('#menos').disabled = reserva.personas <= 1; $('#mas').disabled = reserva.personas >= 30;
-  $('#vista').textContent = mensaje();
+  $('#resumen').textContent = `${nombreDia(reserva.dia)}, ${hhmm(reserva.hora)}, ${reserva.personas === 1 ? 'una persona' : reserva.personas + ' personas'}.`.replace(/^./, c => c.toUpperCase());
 }
 const primero = $('#dias input:not(:disabled)');
 primero.checked = true; reserva.dia = +primero.value; pintarHoras(); pintar();
@@ -81,25 +82,93 @@ $('#form').addEventListener('submit', e => {
   }
   window.open(`https://wa.me/${WHATSAPP}?text=${encodeURIComponent(mensaje())}`, '_blank', 'noopener');
 });
-document.querySelector('[data-encargo]').addEventListener('click', () => { $('#parrillada').checked = true; pintar(); });
+$('[data-encargo]').addEventListener('click', () => { $('#parrillada').checked = true; pintar(); });
 
-/* Rubro activo en la carta */
-const enlaces = [...document.querySelectorAll('.rubros a')];
-const marcar = id => enlaces.forEach(a => {
-  const si = a.hash === '#' + id;
-  if (si === a.hasAttribute('aria-current')) return;
-  if (!si) return a.removeAttribute('aria-current');
-  a.setAttribute('aria-current', 'true');
-  const c = a.parentElement; c.scrollTo({ left: a.offsetLeft - c.offsetLeft - 20 });
+/* Platos: la foto cambia al pasar el mouse, tocar o enfocar */
+const botones = [...document.querySelectorAll('#platos button')];
+const verPlato = b => {
+  if (b.getAttribute('aria-pressed') === 'true') return;
+  botones.forEach(x => x.setAttribute('aria-pressed', x === b));
+  document.querySelectorAll('#fotos img').forEach(i => i.classList.toggle('activa', i.dataset.foto === b.dataset.foto));
+};
+let espera;
+botones.forEach(b => {
+  b.addEventListener('click', () => verPlato(b));
+  b.addEventListener('focus', () => b.matches(':focus-visible') && verPlato(b));
+  b.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') { clearTimeout(espera); espera = setTimeout(() => verPlato(b), 110); } });
+  b.addEventListener('pointerleave', () => clearTimeout(espera));
 });
-const vistaRubros = new IntersectionObserver(es => es.forEach(e => e.isIntersecting && marcar(e.target.id)), { rootMargin: '-25% 0px -65%' });
-document.querySelectorAll('.rubro').forEach(r => vistaRubros.observe(r));
-marcar('c-empezar');
 
-/* Barra del celular: aparece al pasar el inicio y se va en la reserva */
-const barra = $('.barra'), ver = { inicio: true, reservar: false };
+/* Carta en solapas */
+const solapas = [...document.querySelectorAll('[role=tab]')], lista = $('[role=tablist]'), marcaSolapa = $('.marca-solapa');
+document.querySelectorAll('[role=tabpanel] dl').forEach(d => [...d.children].forEach((x, i) => x.style.setProperty('--i', i)));
+function ubicarMarca() {
+  const t = solapas.find(x => x.getAttribute('aria-selected') === 'true'), fila = getComputedStyle(lista).display === 'flex';
+  const v = fila ? [t.offsetLeft + 'px', 0, t.offsetWidth, 1] : [0, t.offsetTop + 'px', 1, t.offsetHeight];
+  ['--x', '--y', '--sx', '--sy'].forEach((k, i) => marcaSolapa.style.setProperty(k, v[i]));
+  return fila && t;
+}
+function abrir(t, foco) {
+  solapas.forEach(x => {
+    const si = x === t, panel = document.getElementById(x.getAttribute('aria-controls'));
+    x.setAttribute('aria-selected', si); x.tabIndex = si ? 0 : -1; panel.hidden = !si; panel.classList.toggle('entra', si);
+  });
+  if (foco) t.focus({ preventScroll: true });
+  if (ubicarMarca()) lista.scrollTo({ left: t.offsetLeft - 20, behavior: 'smooth' });
+}
+solapas.forEach((t, i) => {
+  t.addEventListener('click', () => abrir(t));
+  t.addEventListener('keydown', e => {
+    const n = { ArrowDown: i + 1, ArrowRight: i + 1, ArrowUp: i - 1, ArrowLeft: i - 1, Home: 0, End: solapas.length - 1 }[e.key];
+    if (n !== undefined) { e.preventDefault(); abrir(solapas[(n + solapas.length) % solapas.length], true); }
+  });
+});
+ubicarMarca(); document.fonts.ready.then(ubicarMarca); addEventListener('resize', ubicarMarca);
+
+/* Visor */
+const visor = $('#visor');
+document.querySelectorAll('.ampliar').forEach(b => b.addEventListener('click', () => {
+  const i = visor.querySelector('img'); i.src = b.dataset.grande; i.alt = b.querySelector('img').alt; visor.showModal();
+}));
+visor.addEventListener('click', () => visor.close());
+
+/* Zoom y encuadre según el desplazamiento */
+const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const zooms = [...document.querySelectorAll('[data-zoom]')], ventana = $('[data-ventana] .ventana-marco');
+const entre = (v, a, b) => Math.min(b, Math.max(a, v));
+let pedido = false;
+function cuadro() {
+  pedido = false;
+  $('#cabecera').classList.toggle('solida', scrollY > innerHeight * .7);
+  if (quieto) return;
+  const alto = innerHeight;
+  for (const z of zooms) {
+    const r = z.getBoundingClientRect(); if (r.bottom < 0 || r.top > alto) continue;
+    const p = entre((alto - r.top) / (alto + r.height), 0, 1);
+    z.style.setProperty('--z', (z.parentElement.id === 'inicio' ? 1 + entre(scrollY / alto, 0, 1) * .14 : 1.16 - p * .15).toFixed(4));
+  }
+  const r = ventana.getBoundingClientRect();
+  if (r.bottom > 0 && r.top < alto) {
+    const p = entre((alto - r.top) / (alto * .85), 0, 1), s = p * p * (3 - 2 * p);
+    ventana.style.setProperty('--lado', `${((1 - s) * innerWidth * .2).toFixed(1)}px`);
+    ventana.style.setProperty('--z', (1.18 - s * .18).toFixed(4));
+  }
+}
+const pedir = () => { if (!pedido) { pedido = true; requestAnimationFrame(cuadro); } };
+addEventListener('scroll', pedir, { passive: true }); addEventListener('resize', pedir); cuadro();
+
+/* Apariciones, sección actual en el menú y barra del celular */
+const aparece = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('visto'); aparece.unobserve(e.target); } }), { rootMargin: '0px 0px -12%' });
+document.querySelectorAll('[data-aparece]').forEach(e => aparece.observe(e));
+const menu = [...document.querySelectorAll('.cabecera nav a')];
+const seccion = new IntersectionObserver(es => es.forEach(e => {
+  const a = menu.find(x => x.hash === '#' + e.target.id); if (!a) return;
+  e.isIntersecting ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current');
+}), { rootMargin: '-45% 0px -54%' });
+document.querySelectorAll('main section[id]').forEach(s => seccion.observe(s));
+const ver = { inicio: true, reservar: false };
 const vistaBarra = new IntersectionObserver(es => {
   es.forEach(e => { ver[e.target.id] = e.isIntersecting; });
-  barra.classList.toggle('visible', !ver.inicio && !ver.reservar);
+  $('#barra').classList.toggle('visible', !ver.inicio && !ver.reservar);
 });
-vistaBarra.observe($('.inicio-texto').parentElement); vistaBarra.observe($('#reservar'));
+vistaBarra.observe($('#inicio')); vistaBarra.observe($('#reservar'));

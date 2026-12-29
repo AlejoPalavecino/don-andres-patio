@@ -1,18 +1,19 @@
-# Don Andrés Patio: demo web
+# Patio Don Andrés: demo web
 
-Demo de Cumbres Digitales para Don Andrés Patio (Av. Belgrano 744, Tupungato). Sitio estático, sin instalación: alcanza con abrir `index.html`.
+Demo de Cumbres Digitales para Patio Don Andrés (Av. Belgrano 744, Tupungato). Sitio estático: alcanza con abrir `index.html`.
 
 - `index.html`: textos y carta.
-- `estilos.css`: colores y diseño.
-- `sitio.js`: WhatsApp, horarios y turnos (arriba de todo).
-- `herramientas/ilustraciones.mjs`: genera los dibujos de `img/` y los incrusta en la página (`node herramientas/ilustraciones.mjs`).
+- `estilos.css`: colores, tipografías y animaciones.
+- `sitio.js`: WhatsApp, horarios y turnos (arriba de todo) y comportamiento.
+- `img/`: fotos en WebP.
+
+## Fotos
+
+- `patio` y `barril`: del negocio, publicadas por Mendoza Turismo (mendoza.tur.ar). Pedir permiso o reemplazar por originales antes de la versión final.
+- El resto: Unsplash, ilustrativas. Autores en el pie de la página.
 
 ## Falta confirmar con el restaurante
 
-- Logo original: el nombre del encabezado es una versión provisoria.
-- Precios y carta completa. Los platos salen de Mendoza Turismo, la Municipalidad de Tupungato y reseñas públicas.
-- Horarios: se usaron los que publica la Municipalidad de Tupungato; otros sitios muestran variantes.
-- Fotos del patio y los platos, que reemplazan las ilustraciones.
-- Historia del lugar.
+Precios y carta completa, horarios (se usaron los de la Municipalidad de Tupungato), historia del lugar y logo original.
 
 La página tiene `noindex` para que no aparezca en Google mientras sea demo.
