@@ -1,5 +1,7 @@
 # Patio Don Andrés: demo web
 
+Publicada en https://alejopalavecino.github.io/don-andres-patio/
+
 Demo de Cumbres Digitales para Patio Don Andrés (Av. Belgrano 744, Tupungato). Sitio estático: alcanza con abrir `index.html`.
 
 - `index.html`: textos y carta.
